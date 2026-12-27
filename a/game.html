@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Haath Se Tabahi</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8fbbe0;font-family:system-ui,sans-serif;color:#fff;touch-action:none;user-select:none}
+canvas{display:block}
+#cam{position:fixed;right:8px;top:8px;width:96px;border-radius:8px;transform:scaleX(-1)}
+#info{position:fixed;left:8px;top:8px;background:#132233cc;padding:8px 10px;border-radius:8px;font-size:14px}
+#aim{position:fixed;width:34px;height:34px;margin:-19px;border:2px solid #fff;border-radius:50%;left:50%;top:50%;pointer-events:none}
+#bar{position:fixed;bottom:8px;left:0;right:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+button{border:0;border-radius:8px;padding:10px 12px;background:#132233dd;color:#fff;font-size:14px}
+#start{position:fixed;inset:0;background:#132233f2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;line-height:1.9}
+#start button{background:#ffb020;color:#132233;font-size:18px;font-weight:700;padding:14px 28px}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted></video>
+<div id="info">Start dabao</div>
+<div id="aim"></div>
+<div id="bar">
+<button data-a="laser">☝️ Laser</button><button data-a="missile">✌️ Missile</button><button data-a="thunder">3️⃣ Bijli</button><button data-a="blast">✊ Blast</button><button data-a="cut">🖐 Master Cut</button><button data-a="walk">👍 Chalo</button>
+</div>
+<div id="start">
+<h2>Haath Se Tabahi</h2>
+<div>☝️ Laser<br>✌️ Missile<br>Teen ungli: Bijli<br>✊ Blast<br>🖐 Khula haath tez ghumao: Master Cut<br>👍 Aage chalo<br>Haath kinare le jao: ghoomo</div>
+<p><button id="go">Start</button></p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
+<script>
+const $=id=>document.getElementById(id), R=(a,b)=>a+Math.random()*(b-a), V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8fbbe0);
+scene.fog=new THREE.Fog(0x8fbbe0,70,260);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500);
+cam.position.set(0,6,40); cam.rotation.order='YXZ';
+const rn=new THREE.WebGLRenderer({antialias:true});
+rn.setPixelRatio(Math.min(devicePixelRatio,1.5)); rn.setSize(innerWidth,innerHeight);
+document.body.prepend(rn.domElement);
+onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rn.setSize(innerWidth,innerHeight)};
+scene.add(new THREE.HemisphereLight(0xdfefff,0x3a4a20,.8));
+const sun=new THREE.DirectionalLight(0xfff0d0,.9); sun.position.set(40,60,20); scene.add(sun);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,flatShading:true,roughness:.9});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),mat(0x4f7a32));
+ground.rotation.x=-Math.PI/2; scene.add(ground);
+
+// ghaas
+const grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,.9,3),mat(0x6fa23c),3000), o=new THREE.Object3D();
+for(let i=0;i<3000;i++){o.position.set(R(-70,70),.4,R(-80,60));o.scale.setScalar(R(.6,1.4));o.updateMatrix();grass.setMatrixAt(i,o.matrix)}
+scene.add(grass);
+
+// har structure tukdo (slices) se bana hai, isliye kat sakta hai
+let structs=[], fx=[], tops=[];
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d), cyl=(a,b,h,s)=>new THREE.CylinderGeometry(a,b,h,s);
+function build(x,z,hp,parts){
+  const s={hp,meshes:[]};
+  for(const [g,c,y,dx=0,dz=0] of parts){
+    const m=new THREE.Mesh(g,mat(c)); m.position.set(x+dx,y,z+dz); m.userData.s=s; scene.add(m); s.meshes.push(m);
+  }
+  structs.push(s);
+}
+const range=n=>[...Array(n).keys()];
+function tree(x,z){build(x,z,30,[...range(3).map(i=>[cyl(.4,.5,1.2,6),0x6b4a2b,.6+i*1.2]),...range(3).map(i=>[new THREE.ConeGeometry(2.4-i*.5,2.2,7),0x2f6b35,4+i*1.3])])}
+function house(x,z){build(x,z,80,[...range(4).map(i=>[box(7,1.4,6),i%2?0xd9c3a0:0xcdb48f,.7+i*1.4]),[new THREE.ConeGeometry(5.6,3,4).rotateY(Math.PI/4),0xa84632,7.1]])}
+function tower(x,z){build(x,z,140,[...range(12).map(i=>[cyl(3,3.2,1.6,10),i%2?0x8d949c:0x9aa2aa,.8+i*1.6]),[new THREE.ConeGeometry(4,4,10),0x35507a,21.2]])}
+function pyramid(x,z){build(x,z,160,range(7).map(i=>[box(15-i*2,1.5,15-i*2),0xd2ad62,.75+i*1.5]))}
+function temple(x,z){
+  const p=[];
+  for(const dx of [-4,4])for(const dz of [-4,4])for(let i=0;i<4;i++)p.push([cyl(.7,.7,1.6,8),0xe8e2d4,.8+i*1.6,dx,dz]);
+  p.push([box(11,1,11),0xcfc6b2,6.9],[new THREE.SphereGeometry(4.5,12,6,0,7,0,1.6),0xc98b2e,7.4]);
+  build(x,z,120,p);
+}
+function hill(x,z,h,r){build(x,z,400,range(8).map(i=>[cyl(r*(1-(i+1)/8)+.5,r*(1-i/8)+.5,h/8,9),i>5?0xf2f5f8:0x6f6a60,h/16+i*h/8]))}
+function world(){
+  house(-14,0);house(17,-12);tower(0,-22);pyramid(-30,-30);temple(30,-35);tower(38,5);house(-36,12);
+  for(let i=0;i<40;i++){const x=R(-60,60),z=R(-70,25);if(Math.abs(x)>8&&structs.every(s=>Math.hypot(s.meshes[0].position.x-x,s.meshes[0].position.z-z)>10))tree(x,z)}
+  for(let i=0;i<14;i++){const a=i/14*6.28;hill(Math.cos(a)*R(100,130),Math.sin(a)*R(100,130),R(30,55),R(22,32))}
+}
+world();
+
+let score=0;
+function particle(p,c,size,v,life){
+  if(fx.length>350)return;
+  const m=new THREE.Mesh(box(size,size,size),new THREE.MeshBasicMaterial({color:c}));
+  m.position.copy(p);scene.add(m);fx.push({m,v,life,g:25});
+}
+const burst=(p,c,n)=>{for(let i=0;i<n;i++)particle(p,c,R(.2,.8),V(R(-9,9),R(2,14),R(-9,9)),R(.6,1.4))};
+function destroy(s){
+  if(!structs.includes(s))return;
+  structs=structs.filter(q=>q!==s);score++;
+  for(const m of s.meshes){m.material.color.multiplyScalar(.7);fx.push({m,v:V(R(-6,6),R(0,8),R(-6,6)),life:2.2,g:20,spin:true})}
+  burst(s.meshes[0].position,0xbbaa99,25);
+}
+function damage(s,d){if(!s)return;s.hp-=d;if(s.hp<=0)destroy(s)}
+function area(p,r,d){for(const s of [...structs])if(s.meshes.some(m=>m.position.distanceTo(p)<r))damage(s,d)}
+function beam(a,b,c,w,life){
+  const m=new THREE.Mesh(cyl(w,w,a.distanceTo(b),5).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:c}));
+  m.position.copy(a).lerp(b,.5);m.lookAt(b);scene.add(m);fx.push({m,life,g:0});
+}
+
+const ray=new THREE.Raycaster(), aim={x:.5,y:.5}, cool={};
+function target(){
+  ray.setFromCamera({x:aim.x*2-1,y:1-aim.y*2},cam);
+  const h=ray.intersectObjects([...structs.flatMap(s=>s.meshes),ground])[0];
+  return h?{p:h.point,s:h.object.userData.s}:{p:ray.ray.at(150,V()),s:null};
+}
+const gun=()=>V(2,-2,-3).applyMatrix4(cam.matrixWorld);
+const gap={laser:80,missile:600,thunder:900,blast:1200,cut:3000};
+function attack(a){
+  const now=performance.now();
+  if(now<(cool[a]||0))return; cool[a]=now+gap[a];
+  const t=target();
+  if(a=='laser'){beam(gun(),t.p,0xff3040,.08,.09);damage(t.s,6);burst(t.p,0xffaa33,2)}
+  if(a=='missile'){const m=new THREE.Mesh(new THREE.ConeGeometry(.5,2,8).rotateX(Math.PI/2),mat(0xff7722));m.position.copy(gun());m.lookAt(t.p);scene.add(m);
+    const d=m.position.distanceTo(t.p),life=d/70;fx.push({m,v:t.p.clone().sub(m.position).divideScalar(life),life,g:0,hit:()=>{burst(t.p,0xff8822,30);area(t.p,8,90)}})}
+  if(a=='thunder'){let p=t.p.clone().add(V(0,60,0));for(let i=1;i<=6;i++){const q=t.p.clone().add(V(i<6?R(-3,3):0,60-i*10,0));beam(p,q,0xaee6ff,.35,.25);p=q}burst(t.p,0xaee6ff,25);area(t.p,10,110)}
+  if(a=='blast'){burst(t.p,0xffd040,70);area(t.p,16,70)}
+  if(a=='cut')masterCut();
+}
+function masterCut(){
+  const fwd=V(0,0,-1).applyQuaternion(cam.quaternion), right=V(1,0,0).applyQuaternion(cam.quaternion);
+  const c=cam.position.clone().addScaledVector(fwd,25);
+  beam(c.clone().addScaledVector(right,-40),c.clone().addScaledVector(right,40),0xffffff,.25,.3);
+  for(const s of structs){
+    const d=s.meshes[0].position.clone().sub(cam.position);
+    if(d.length()>80||d.normalize().dot(fwd)<.6)continue;
+    const ys=s.meshes.map(m=>m.position.y), mid=(Math.min(...ys)+Math.max(...ys))/2;
+    const up=s.meshes.filter(m=>m.position.y>mid); if(!up.length)continue;
+    s.meshes=s.meshes.filter(m=>m.position.y<=mid);
+    const g=new THREE.Group(), x=up[0].position.x, z=up[0].position.z;
+    g.position.set(x,mid,z);scene.add(g);up.forEach(m=>g.attach(m));
+    tops.push({g,t:0,dir:Math.random()<.5?-1:1});burst(V(x,mid,z),0xffffff,12);score++;
+  }
+}
+
+let walking=0;
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>b.dataset.a=='walk'?walking=performance.now()+900:attack(b.dataset.a));
+rn.domElement.onpointerdown=e=>{aim.x=e.clientX/innerWidth;aim.y=e.clientY/innerHeight;hand=false};
+
+let hand=false, gest='', count=0, last=null, status='Screen par tap karke nishana lagao';
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function onHand(r){
+  const l=r.multiHandLandmarks&&r.multiHandLandmarks[0];
+  if(!l){gest='';hand=false;last=null;status='Haath camera ke saamne lao';return}
+  hand=true;
+  const up=[8,12,16,20].map(i=>dist(l[i],l[0])>dist(l[i-2],l[0])*1.15), n=up.filter(Boolean).length;
+  const thumb=dist(l[4],l[17])>dist(l[3],l[17])*1.1&&l[4].y<l[5].y-.08;
+  let g=n==4?'cut':n==3?'thunder':n==2&&up[0]&&up[1]?'missile':n==1&&up[0]?'laser':n==0?(thumb?'walk':'blast'):'';
+  const p=l[g=='laser'?8:9], clamp=v=>Math.max(0,Math.min(1,(v-.5)*1.6+.5));
+  aim.x+=(clamp(1-p.x)-aim.x)*.35; aim.y+=(clamp(p.y)-aim.y)*.35;
+  count=g==gest?count+1:0; gest=g;
+  const now=performance.now(), speed=last?Math.abs(p.x-last.x)/((now-last.t)/1000):0;
+  last={x:p.x,t:now};
+  status={cut:'🖐 Tez ghumao: Master Cut',thunder:'Bijli',missile:'✌️ Missile',laser:'☝️ Laser',walk:'👍 Chal rahe ho',blast:'✊ Blast'}[g]||'...';
+  if(count<3)return;
+  if(g=='cut'){if(speed>1.2)attack('cut')}
+  else if(g=='walk')walking=now+200;
+  else if(g)attack(g);
+}
+
+$('go').onclick=async()=>{
+  $('start').remove();
+  try{
+    const v=$('cam');
+    v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:480,height:360}});
+    await v.play();
+    const h=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});
+    h.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.5});
+    h.onResults(onHand); status='Hand tracking load ho rahi hai...';
+    const loop=async()=>{try{await h.send({image:v})}catch(e){status='Tracking load nahi hui. Internet check karo.'}setTimeout(loop,30)};
+    loop();
+  }catch(e){status='Camera nahi mila (https link chahiye). Buttons se khelo.';$('cam').remove()}
+};
+
+const clock=new THREE.Clock();
+(function tick(){
+  requestAnimationFrame(tick);
+  const dt=Math.min(clock.getDelta(),.05);
+  if(hand){if(aim.x<.15)cam.rotation.y+=dt;if(aim.x>.85)cam.rotation.y-=dt}
+  if(performance.now()<walking){const f=V(0,0,-12*dt).applyAxisAngle(V(0,1,0),cam.rotation.y);cam.position.add(f);cam.position.x=Math.max(-70,Math.min(70,cam.position.x));cam.position.z=Math.max(-70,Math.min(70,cam.position.z))}
+  fx=fx.filter(f=>{
+    f.life-=dt;
+    if(f.v){f.v.y-=f.g*dt;f.m.position.addScaledVector(f.v,dt);if(f.g&&f.m.position.y<.2){f.m.position.y=.2;f.v.set(0,0,0)}else if(f.spin){f.m.rotation.x+=dt*3;f.m.rotation.z+=dt*2}}
+    if(f.life>0)return true;
+    scene.remove(f.m);f.m.geometry.dispose();if(f.hit)f.hit();return false;
+  });
+  tops=tops.filter(q=>{
+    q.t+=dt;q.g.position.x+=q.dir*q.t*5*dt;q.g.position.y-=q.t*q.t*7*dt;q.g.rotation.z-=q.dir*q.t*.6*dt;
+    if(q.t<2.5)return true;
+    scene.remove(q.g);q.g.children.forEach(m=>m.geometry.dispose());return false;
+  });
+  if(!structs.length&&!tops.length)world();
+  $('aim').style.left=aim.x*100+'%';$('aim').style.top=aim.y*100+'%';
+  $('info').innerHTML='Tabahi: '+score+'<br>'+status;
+  rn.render(scene,cam);
+})();
+</script>
+</body>
+</html>
